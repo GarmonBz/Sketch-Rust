@@ -22,14 +22,14 @@ build. macOS packaging: [docs/MACOS.md](docs/MACOS.md).
 |---|---|---|
 | **Windows** | `SketchRust-<version>-x64.msi` (or `SketchRust-x64.msi`) | Run the `.msi` installer (64-bit Windows 10/11) |
 | **Windows** | `SketchRust-<version>-*-windows-x64.zip` (or `SketchRust-windows-x64.zip`) | Unzip and run `sketch-app.exe` |
-| **macOS** | `SketchRust-<version>-macos-arm64.dmg` (or `SketchRust-macos-arm64.dmg`) | Open the `.dmg`, drag **Sketch Rust** to Applications (Apple Silicon). First launch: right-click → Open (unsigned) |
+| **macOS** | `SketchRust-<version>-macos-arm64.dmg` (or `SketchRust-macos-arm64.dmg`) | Open the `.dmg` and drag **Sketch Rust** to Applications (Apple Silicon). |
 | **Android** | `Mobile-Sketch-<version>-release.apk` | Install the `.apk` on the device |
 
 Release CI publishes preview builds as GitHub prereleases with both versioned filenames and stable aliases (`SketchRust-x64.msi`, `SketchRust-windows-x64.zip`, and `SketchRust-macos-arm64.dmg`). Use the [Releases](https://github.com/GarmonBz/Sketch-Rust/releases) page to grab the newest build; once a release is promoted from prerelease to final, the stable aliases are also served under `/releases/latest/download/<filename>`.
 
 From-source macOS packaging: [docs/MACOS.md](docs/MACOS.md).
 
-Downloads are not code-signed (Windows SmartScreen / macOS Gatekeeper may warn). Each file has a matching `.sha256` on the release.
+The macOS release workflow requires signing and notarization for new uploads. Gatekeeper may block older unsigned macOS downloads, and SmartScreen may warn about Windows downloads. Versioned packages have matching `.sha256` files on the release.
 
 ## Using it
 

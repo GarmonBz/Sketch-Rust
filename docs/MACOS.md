@@ -1,8 +1,7 @@
 # Building Sketch Rust on macOS
 
 Apple Silicon (`aarch64-apple-darwin`) packaging for a `.app` and optional `.dmg`.
-Windows remains the primary shipping platform (MSI / portable zip); macOS release CI
-publishes an unsigned arm64 disk image on `release/*` branches.
+macOS release CI signs and notarizes the arm64 disk image before publishing to GitHub Releases.
 
 Design notes: [docs/superpowers/specs/2026-11-20-macos-app-bundle-design.md](superpowers/specs/2026-11-20-macos-app-bundle-design.md).
 
@@ -31,7 +30,9 @@ cargo build --release -p sketch-app --target aarch64-apple-darwin
 ./tools/package-macos.sh
 ```
 
-Produces `dist/macos/Sketch Rust.app` (arm64 binary, `AppIcon.icns`, symbol library beside the executable). Requires [`cargo-bundle`](https://crates.io/crates/cargo-bundle) 0.12 (the script installs it if missing).
+Produces `dist/macos/Sketch Rust.app` with the arm64 binary, `AppIcon.icns`, and the default symbol library. Requires [`cargo-bundle`](https://crates.io/crates/cargo-bundle) 0.12 (the script installs it if missing).
+
+The packaged app stores symbol library edits in `~/Library/Application Support/SketchRust/symbols.json`. To carry over custom symbols from an older macOS build that kept edits in the app bundle, export the library before replacing the old app and import it into the new one.
 
 ## Package a `.dmg`
 
@@ -42,15 +43,30 @@ Produces `dist/macos/Sketch Rust.app` (arm64 binary, `AppIcon.icns`, symbol libr
 Wraps the `.app` in `dist/SketchRust-<version>-macos-arm64.dmg` (plus a matching `.sha256`).
 Pass `--skip-build` if `target/aarch64-apple-darwin/release/sketch-app` is already built.
 
-Release CI (`.github/workflows/macos-release.yml`) runs this on `release/*` and uploads the
-disk image (and stable alias `SketchRust-macos-arm64.dmg`) to the GitHub release.
+The local command and manual GitHub Actions runs with **publish** unchecked produce unsigned previews.
 
 Bundle metadata lives in `crates/sketch-app/Cargo.toml` under `[package.metadata.bundle]`.
 `[package.metadata.bundle.osx].info_plist_exts` appends
 `assets/macos/info_plist_ext.xml` (includes `NSBluetoothAlwaysUsageDescription`
 so DISTO / CoreBluetooth prompts instead of terminating the process).
 
-**Still out of scope:** Developer ID signing, notarization, Sparkle, and universal (Intel + ARM) binaries. Unsigned DMGs need right-click → Open the first time.
+## Signing and publishing releases
+
+The `macOS release` workflow signs the app with Developer ID and the hardened runtime, signs the DMG, and submits it to Apple. It staples and validates the notarization ticket, checks the DMG with Gatekeeper, and calculates SHA-256 on the final file. Only then does it upload the versioned DMG, checksum, and `SketchRust-macos-arm64.dmg` alias to the release.
+
+Set these [GitHub Actions repository secrets](https://github.com/GarmonBz/Sketch-Rust/settings/secrets/actions) using credentials from the same Apple Developer team.
+
+| Secret | Value |
+| --- | --- |
+| `APPLE_CERTIFICATE_BASE64` | Base64-encoded `.p12` export containing one **Developer ID Application** certificate and its matching private key. |
+| `APPLE_CERTIFICATE_PASSWORD` | Password set when exporting the `.p12`. |
+| `APPLE_NOTARY_KEY` | Full contents of the App Store Connect **team** API key `.p8` file. |
+| `APPLE_NOTARY_KEY_ID` | Key ID shown in App Store Connect. |
+| `APPLE_NOTARY_ISSUER_ID` | Issuer ID shown in App Store Connect. |
+
+See Apple's instructions for [Developer ID certificates](https://developer.apple.com/developer-id/) and [App Store Connect team API keys](https://developer.apple.com/documentation/appstoreconnectapi/creating-api-keys-for-app-store-connect-api). Use an API key role with notarization access.
+
+To publish, run [Actions → macOS release](https://github.com/GarmonBz/Sketch-Rust/actions/workflows/macos-release.yml) with **publish** checked, or push a `release/<version>` branch matching `Cargo.toml`. If any credential is missing, the publishing run stops before compiling. Apple notarization failures appear in the workflow log.
 
 ## App icon
 

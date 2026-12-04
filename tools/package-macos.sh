@@ -46,13 +46,15 @@ rm -rf "dist/macos/Sketch Rust.app"
 cp -R "$APP_SRC" "dist/macos/Sketch Rust.app"
 
 MACOS_DIR="dist/macos/Sketch Rust.app/Contents/MacOS"
-cp -f assets/symbols.json "$MACOS_DIR/symbols.json"
-cp -f assets/symbols.json "$MACOS_DIR/symbols.original.json"
-chmod a-w "$MACOS_DIR/symbols.original.json"
-cp -f assets/symbols.previous.json "$MACOS_DIR/symbols.previous.json" 2>/dev/null || true
+RESOURCES_DIR="dist/macos/Sketch Rust.app/Contents/Resources"
+mkdir -p "$RESOURCES_DIR"
+cp -f assets/symbols.json "$RESOURCES_DIR/symbols.json"
+cp -f assets/symbols.json "$RESOURCES_DIR/symbols.original.json"
+chmod a-w "$RESOURCES_DIR/symbols.original.json"
+cp -f assets/symbols.previous.json "$RESOURCES_DIR/symbols.previous.json" 2>/dev/null || true
 
 file "$MACOS_DIR/sketch-app"
-test -f "$MACOS_DIR/symbols.json"
+test -f "$RESOURCES_DIR/symbols.json"
 # CoreBluetooth kills a bundled app that lacks this key when DISTO scans.
 plutil -extract NSBluetoothAlwaysUsageDescription raw \
   "dist/macos/Sketch Rust.app/Contents/Info.plist" >/dev/null

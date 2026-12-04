@@ -2641,7 +2641,14 @@ pub fn restore_original_library(app: &mut App) -> iced::Task<Message> {
             .toasts
             .show("Original library file (symbols.original.json) was not found.".into());
     };
-    let dest = symlib::library_path();
+    let dest = match symlib::editable_library_path() {
+        Ok(path) => path,
+        Err(e) => {
+            return app
+                .toasts
+                .show(format!("Could not open the editable library ({e})."))
+        }
+    };
     let orig_bytes = match std::fs::read(&orig) {
         Ok(b) => b,
         Err(e) => {

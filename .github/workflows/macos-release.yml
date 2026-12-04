@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: 'Upload DMG to the GitHub release for this version'
+        description: 'Sign, notarize, and upload the DMG to the GitHub release for this version'
         type: boolean
         default: false
 
@@ -30,6 +30,16 @@ jobs:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
+
+      - name: Check macOS signing credentials
+        if: github.event_name == 'push' || inputs.publish
+        env:
+          SIGNING_CONFIGURED: ${{ secrets.APPLE_CERTIFICATE_BASE64 != '' && secrets.APPLE_CERTIFICATE_PASSWORD != '' && secrets.APPLE_NOTARY_KEY != '' && secrets.APPLE_NOTARY_KEY_ID != '' && secrets.APPLE_NOTARY_ISSUER_ID != '' }}
+        run: |
+          if [[ "$SIGNING_CONFIGURED" != true ]]; then
+            echo '::error::Apple signing credentials are missing. Configure the five GitHub Actions secrets listed in docs/MACOS.md.'
+            exit 1
+          fi
 
       - name: Validate release version
         run: |
@@ -71,10 +81,19 @@ jobs:
       - name: Compile optimized application
         run: cargo build --release --locked -p sketch-app --target aarch64-apple-darwin
 
-      - name: Package .app and .dmg
-        run: |
-          chmod +x tools/package-macos.sh tools/package-macos-dmg.sh
-          ./tools/package-macos-dmg.sh --skip-build
+      - name: Package unsigned preview
+        if: github.event_name == 'workflow_dispatch' && !inputs.publish
+        run: bash tools/package-macos-dmg.sh --skip-build
+
+      - name: Sign and notarize the macOS release
+        if: github.event_name == 'push' || inputs.publish
+        env:
+          APPLE_CERTIFICATE_BASE64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_NOTARY_KEY: ${{ secrets.APPLE_NOTARY_KEY }}
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+        run: bash tools/package-macos-dmg.sh --skip-build --notarize
 
       - name: Make checked release files available
         uses: actions/upload-artifact@v6

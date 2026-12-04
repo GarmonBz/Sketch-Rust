@@ -1,9 +1,8 @@
 //! The external symbol library as the Symbols dock sees it, plus the symbol
 //! preview renderer.
 //!
-//! The library is NEVER embedded: it is read at runtime from `symbols.json`
-//! (resolved by `sketch_core::symbols::resolve`: next to the exe, then
-//! `assets/` beside it, then the working directory) — once per process.
+//! Native builds load `symbols.json` from disk. An installed macOS bundle
+//! supplies the defaults, with any edits stored in the user's Application Support folder.
 //!
 //! `SymIndex` mirrors ui-manager.js's constructor: `symbolIndex` (id → item
 //! with the category icon), `symbolCategories` (library order, Favorites
@@ -170,7 +169,90 @@ pub fn library_path() -> std::path::PathBuf {
     if let Some(path) = TEST_LIBRARY.with(|p| p.borrow().clone()) {
         return path;
     }
+    #[cfg(target_os = "macos")]
+    if let Some(bundled) = macos_bundled_library() {
+        return macos_user_library()
+            .filter(|path| path.is_file())
+            .unwrap_or(bundled);
+    }
     sketch_core::symbols::resolve(dev_hint().as_deref())
+}
+
+#[cfg(target_os = "macos")]
+fn macos_bundled_library() -> Option<std::path::PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let executable_dir = exe.parent()?;
+    let contents = executable_dir.parent()?;
+    if executable_dir.file_name()? != "MacOS" || contents.file_name()? != "Contents" {
+        return None;
+    }
+    let bundled = contents.join("Resources").join("symbols.json");
+    bundled.is_file().then_some(bundled)
+}
+
+#[cfg(target_os = "macos")]
+fn macos_user_library() -> Option<std::path::PathBuf> {
+    let home = std::env::var_os("HOME").filter(|home| !home.is_empty())?;
+    Some(std::path::PathBuf::from(home).join("Library/Application Support/SketchRust/symbols.json"))
+}
+
+#[cfg(target_os = "macos")]
+fn seed_user_library(bundled: &std::path::Path, dest: &std::path::Path) -> std::io::Result<()> {
+    use std::io::{ErrorKind, Write};
+
+    if dest.is_file() {
+        return Ok(());
+    }
+    let dir = dest.parent().expect("user library has a parent directory");
+    std::fs::create_dir_all(dir)?;
+    let mut staged = tempfile::NamedTempFile::new_in(dir)?;
+    staged.write_all(&std::fs::read(bundled)?)?;
+    match staged.persist_noclobber(dest) {
+        Ok(_) => Ok(()),
+        Err(err) if err.error.kind() == ErrorKind::AlreadyExists && dest.is_file() => Ok(()),
+        Err(err) => Err(err.error),
+    }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+#[test]
+fn bundled_symbol_defaults_seed_user_library_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let bundled = dir.path().join("symbols.json");
+    let dest = dir
+        .path()
+        .join("Application Support/SketchRust/symbols.json");
+    std::fs::write(&bundled, "bundled defaults").unwrap();
+
+    seed_user_library(&bundled, &dest).unwrap();
+    assert_eq!(std::fs::read_to_string(&dest).unwrap(), "bundled defaults");
+    std::fs::write(&dest, "user edits").unwrap();
+
+    seed_user_library(&bundled, &dest).unwrap();
+    assert_eq!(std::fs::read_to_string(&dest).unwrap(), "user edits");
+    assert_eq!(
+        std::fs::read_to_string(&bundled).unwrap(),
+        "bundled defaults"
+    );
+}
+
+pub fn editable_library_path() -> std::io::Result<std::path::PathBuf> {
+    #[cfg(test)]
+    if let Some(path) = TEST_LIBRARY.with(|p| p.borrow().clone()) {
+        return Ok(path);
+    }
+    #[cfg(target_os = "macos")]
+    if let Some(bundled) = macos_bundled_library() {
+        let dest = macos_user_library().ok_or_else(|| {
+            std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                "Home directory is unavailable",
+            )
+        })?;
+        seed_user_library(&bundled, &dest)?;
+        return Ok(dest);
+    }
+    Ok(library_path())
 }
 
 fn load_library(path: &std::path::Path) -> Arc<Result<SymIndex, String>> {
@@ -229,6 +311,11 @@ pub fn original_library_path() -> Option<std::path::PathBuf> {
     if TEST_LIBRARY.with(|p| p.borrow().is_some()) {
         return lib_dir_candidate.is_file().then_some(lib_dir_candidate);
     }
+    #[cfg(target_os = "macos")]
+    if let Some(bundled) = macos_bundled_library() {
+        let original = bundled.with_file_name("symbols.original.json");
+        return original.is_file().then_some(original);
+    }
     let mut candidates = vec![lib_dir_candidate];
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
@@ -254,7 +341,7 @@ pub fn invalidate_cache() {
 pub fn try_edit_library(
     edit: impl FnOnce(&std::path::Path) -> Result<usize, sketch_core::symbols::SymbolLibraryError>,
 ) -> Result<usize, (String, bool)> {
-    let path = library_path();
+    let path = editable_library_path().map_err(|e| (format!("Symbol library I/O: {e}"), true))?;
     let changed = edit(&path).map_err(|e| {
         let is_io = matches!(e, sketch_core::symbols::SymbolLibraryError::Io(_));
         (format!("{}: {e}", path.display()), is_io)

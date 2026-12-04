@@ -50,6 +50,7 @@ objc2-foundation = { version = "0.3", features = ["NSGeometry", "NSThread"] }
 objc2-app-kit = { version = "0.3", features = ["NSScreen", "NSWindow", "NSView", "NSApplication", "NSImage"] }
 objc2-core-graphics = { version = "0.3", features = ["CGDirectDisplay", "CGError"] }
 objc2-pdf-kit = { version = "0.3", features = ["PDFDocument", "PDFPage", "objc2-app-kit"] }
+tempfile = "3"
 
 [package.metadata.bundle]
 name = "Sketch Rust"
