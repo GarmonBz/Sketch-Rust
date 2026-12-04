@@ -20,7 +20,7 @@ concurrency:
 jobs:
   release:
     # Apple Silicon runner (matches aarch64-apple-darwin packaging).
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 90
     permissions:
       contents: write
@@ -95,11 +95,6 @@ jobs:
           set -euo pipefail
           version="${RELEASE_VERSION}"
           tag="v${version}"
-          notes="docs/RELEASE_${version}.md"
-          if [[ ! -f "$notes" ]]; then
-            echo "Missing release notes: $notes" >&2
-            exit 1
-          fi
           dmg="dist/SketchRust-${version}-macos-arm64.dmg"
           checksum="${dmg}.sha256"
           test -f "$dmg"
@@ -119,6 +114,11 @@ jobs:
           if [[ "$release_ready" -eq 1 ]]; then
             gh release upload "$tag" "$dmg" "$checksum" --repo "$GITHUB_REPOSITORY" --clobber
           else
+            notes="docs/RELEASE_${version}.md"
+            if [[ ! -f "$notes" ]]; then
+              echo "Missing release notes: $notes" >&2
+              exit 1
+            fi
             echo "Release ${tag} not found after wait; creating with macOS assets."
             git fetch origin main
             git merge-base --is-ancestor origin/main HEAD \
