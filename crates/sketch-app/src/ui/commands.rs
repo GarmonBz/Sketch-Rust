@@ -891,6 +891,15 @@ static COMMANDS: &[Command] = &[
         run: |_| Message::ToggleCalcs,
     },
     Command {
+        id: "toggle-rulers",
+        label: "Show rulers",
+        group: Group::View,
+        shortcut: "",
+        enabled: always,
+        checked: Some(|a| a.view.rulers),
+        run: |_| Message::Ui(crate::ui::Msg::ToggleRulers),
+    },
+    Command {
         id: "page-prev",
         label: "Previous page",
         group: Group::View,
@@ -1733,7 +1742,7 @@ pub fn icon_for(id: &str) -> Option<(&'static str, bool)> {
         "toggle-grid" => ("grid-four", false),
         "toggle-snap" | "toggle-area-snap" => ("magnet", false),
         "pitch-1ft" | "pitch-half" | "pitch-quarter" | "pitch-1in" | "units-imperial"
-        | "units-metric" | "tool-measure" | "photo-scale" => ("ruler", false),
+        | "units-metric" | "tool-measure" | "photo-scale" | "toggle-rulers" => ("ruler", false),
         "filter" | "filter-areas" | "filter-exterior" | "filter-interior" | "filter-dimensions"
         | "filter-labels" | "filter-symbols" => ("funnel", false),
         "toggle-north" | "photo-orient" => ("compass", false),

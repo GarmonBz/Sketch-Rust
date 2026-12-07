@@ -2494,6 +2494,11 @@ impl App {
                     self.sync_canvas();
                     Task::none()
                 }
+                ui::Msg::ToggleRulers => {
+                    self.view.rulers = !self.view.rulers;
+                    self.sync_canvas();
+                    Task::none()
+                }
                 ui::Msg::OpenLedger(open) => {
                     self.ui.ledger_open = open;
                     if open {
@@ -7251,7 +7256,7 @@ impl App {
                 }
             }
             K::OrientV => self.orient_selected(90.0),
-            K::ShowAreas => return self.rail(view_state::RailTool::DefineArea),
+            K::OpenAreaTypes => return self.update(Message::OpenCodesEditor),
             K::CurveMode => {
                 let toast = self.view.toggle_curve_mode();
                 return self.toasts.show(toast.into());
@@ -11705,6 +11710,7 @@ impl App {
             pan: iced::Vector::new(self.view.pan.0 as f32, self.view.pan.1 as f32),
             zoom: self.view.zoom as f32,
             grid: self.view.grid,
+            rulers: self.view.rulers,
             mode: self.view.mode,
             panning: self.view.pan_from.is_some(),
             space_pan: self.view.space_pan,

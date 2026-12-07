@@ -26,6 +26,8 @@ pub struct SketchCanvas<'a> {
     pub zoom: f32,
     /// `state.gridEnabled` (default true; the status-bar Grid toggle).
     pub grid: bool,
+    /// Top and left canvas rulers (toggled from the top toolbar).
+    pub rulers: bool,
     /// `state.mode`.
     pub mode: Mode,
     /// The fence being dragged, as canvas-px corners.
@@ -141,6 +143,187 @@ pub fn draw_grid(frame: &mut Frame, pan: Vector, zoom: f32, w: f32, h: f32) {
                 .with_width(1.0),
         );
     }
+}
+
+/// Measure tool yellow (`render.rs:draw_measure`).
+const RULER_COLOR: Color = crate::theme::hex(0xF6AD55);
+const RULER_THICKNESS: f32 = 22.0;
+
+fn ruler_step(px_per_unit: f32) -> (f64, i32) {
+    const STEPS: &[f64] = &[0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0, 200.0, 500.0];
+    let major = STEPS
+        .iter()
+        .copied()
+        .find(|&s| (s as f32) * px_per_unit >= 60.0)
+        .unwrap_or(500.0);
+    let minor_divs = if major == 2.0 || major == 20.0 || major == 200.0 {
+        4
+    } else {
+        5
+    };
+    (major, minor_divs)
+}
+
+fn format_ruler_tick(value: f64, major: f64) -> String {
+    let snapped = if value.abs() < 1e-6 { 0.0 } else { value };
+    if major < 1.0 {
+        format!("{snapped:.1}")
+    } else {
+        format!("{:.0}", snapped.round())
+    }
+}
+
+/// Draw top and left rulers in Measure-tool yellow (`#F6AD55`).
+fn draw_rulers(
+    frame: &mut Frame,
+    pan: Vector,
+    zoom: f32,
+    w: f32,
+    h: f32,
+    metric: bool,
+    pointer: Option<Point>,
+) {
+    if w <= RULER_THICKNESS || h <= RULER_THICKNESS || zoom <= 0.0 {
+        return;
+    }
+    let unit_in_feet: f32 = if metric { 1.0 / 0.3048 } else { 1.0 };
+    let px_per_unit = PIXELS_PER_FOOT as f32 * zoom * unit_in_feet;
+    if px_per_unit <= 0.0 {
+        return;
+    }
+
+    let bg = crate::canvas_theme::current().bg();
+    let strip_bg = Color { a: 0.92, ..bg };
+    let tint = Color {
+        a: 0.12,
+        ..RULER_COLOR
+    };
+
+    // Strip backgrounds and subtle yellow wash.
+    let top_rect = (Point::ORIGIN, Size::new(w, RULER_THICKNESS));
+    let left_rect = (
+        Point::new(0.0, RULER_THICKNESS),
+        Size::new(RULER_THICKNESS, h - RULER_THICKNESS),
+    );
+    frame.fill_rectangle(top_rect.0, top_rect.1, strip_bg);
+    frame.fill_rectangle(top_rect.0, top_rect.1, tint);
+    frame.fill_rectangle(left_rect.0, left_rect.1, strip_bg);
+    frame.fill_rectangle(left_rect.0, left_rect.1, tint);
+
+    let border = Stroke::default().with_color(RULER_COLOR).with_width(1.0);
+    let tick_stroke = Stroke::default().with_color(RULER_COLOR).with_width(1.0);
+    frame.stroke(
+        &Path::line(
+            Point::new(RULER_THICKNESS, RULER_THICKNESS),
+            Point::new(w, RULER_THICKNESS),
+        ),
+        border,
+    );
+    frame.stroke(
+        &Path::line(
+            Point::new(RULER_THICKNESS, RULER_THICKNESS),
+            Point::new(RULER_THICKNESS, h),
+        ),
+        border,
+    );
+
+    let (major, minor_divs) = ruler_step(px_per_unit);
+    let minor = major / f64::from(minor_divs);
+
+    // Top ruler (X axis).
+    let min_x = ((RULER_THICKNESS - pan.x) / px_per_unit) as f64;
+    let max_x = ((w - pan.x) / px_per_unit) as f64;
+    let start_ix = (min_x / minor).floor() as i64;
+    let end_ix = (max_x / minor).ceil() as i64;
+    for i in start_ix..=end_ix {
+        let u = i as f64 * minor;
+        let sx = pan.x + (u as f32) * px_per_unit;
+        if sx < RULER_THICKNESS || sx > w {
+            continue;
+        }
+        let is_major = i.rem_euclid(i64::from(minor_divs)) == 0;
+        let tick_h = if is_major { 10.0 } else { 5.0 };
+        frame.stroke(
+            &Path::line(
+                Point::new(sx, RULER_THICKNESS - tick_h),
+                Point::new(sx, RULER_THICKNESS),
+            ),
+            tick_stroke,
+        );
+        if is_major {
+            frame.fill_text(iced::widget::canvas::Text {
+                content: format_ruler_tick(u, major),
+                position: Point::new(sx + 3.0, 2.0),
+                color: RULER_COLOR,
+                size: 10.0.into(),
+                font: crate::theme::ARIAL,
+                ..Default::default()
+            });
+        }
+    }
+
+    // Left ruler (Y axis, world Y increases upward).
+    let max_y = ((pan.y - RULER_THICKNESS) / px_per_unit) as f64;
+    let min_y = ((pan.y - h) / px_per_unit) as f64;
+    let start_iy = (min_y / minor).floor() as i64;
+    let end_iy = (max_y / minor).ceil() as i64;
+    for i in start_iy..=end_iy {
+        let u = i as f64 * minor;
+        let sy = pan.y - (u as f32) * px_per_unit;
+        if sy < RULER_THICKNESS || sy > h {
+            continue;
+        }
+        let is_major = i.rem_euclid(i64::from(minor_divs)) == 0;
+        let tick_w = if is_major { 10.0 } else { 5.0 };
+        frame.stroke(
+            &Path::line(
+                Point::new(RULER_THICKNESS - tick_w, sy),
+                Point::new(RULER_THICKNESS, sy),
+            ),
+            tick_stroke,
+        );
+        if is_major {
+            frame.fill_text(iced::widget::canvas::Text {
+                content: format_ruler_tick(u, major),
+                position: Point::new(2.0, sy + 2.0),
+                color: RULER_COLOR,
+                size: 9.0.into(),
+                font: crate::theme::ARIAL,
+                ..Default::default()
+            });
+        }
+    }
+
+    // Live cursor hairlines on both rulers.
+    if let Some(p) = pointer {
+        let hairline = Stroke::default().with_color(RULER_COLOR).with_width(1.5);
+        if p.x >= RULER_THICKNESS {
+            frame.stroke(
+                &Path::line(Point::new(p.x, 0.0), Point::new(p.x, RULER_THICKNESS)),
+                hairline,
+            );
+        }
+        if p.y >= RULER_THICKNESS {
+            frame.stroke(
+                &Path::line(Point::new(0.0, p.y), Point::new(RULER_THICKNESS, p.y)),
+                hairline,
+            );
+        }
+    }
+
+    // Corner unit badge.
+    frame.fill_rectangle(Point::ORIGIN, Size::new(RULER_THICKNESS, RULER_THICKNESS), strip_bg);
+    frame.fill_rectangle(Point::ORIGIN, Size::new(RULER_THICKNESS, RULER_THICKNESS), tint);
+    frame.fill_text(iced::widget::canvas::Text {
+        content: if metric { "m" } else { "ft" }.to_owned(),
+        position: Point::new(RULER_THICKNESS / 2.0, RULER_THICKNESS / 2.0),
+        color: RULER_COLOR,
+        size: 10.0.into(),
+        font: crate::theme::ARIAL,
+        align_x: iced::widget::text::Alignment::Center,
+        align_y: iced::alignment::Vertical::Center,
+        ..Default::default()
+    });
 }
 
 impl canvas::Program<crate::Message> for SketchCanvas<'_> {
@@ -702,6 +885,17 @@ impl canvas::Program<crate::Message> for SketchCanvas<'_> {
         if let Some(p) = self.mouse_pointer_position(bounds, cursor) {
             crate::render::draw_drawing_pointer(&mut frame, p, &self.scene.drawing.options);
         }
+        if self.rulers {
+            draw_rulers(
+                &mut frame,
+                self.pan,
+                self.zoom,
+                bounds.width,
+                bounds.height,
+                self.scene.drawing.options.units.metric,
+                cursor.position_in(bounds),
+            );
+        }
         base.into_iter()
             .chain(std::iter::once(frame.into_geometry()))
             .collect()
@@ -808,6 +1002,7 @@ mod tests {
             pan: Vector::new(523.5, 351.5),
             zoom: 1.0,
             grid: true,
+            rulers: false,
             mode,
             fence: None,
             panning: false,
@@ -1480,5 +1675,15 @@ mod tests {
             ),
             Some(Message::Pinch { .. })
         ));
+    }
+
+    #[test]
+    fn ruler_step_and_labels_adapt_to_zoom() {
+        assert_eq!(ruler_step(10.0), (10.0, 5));
+        assert_eq!(ruler_step(40.0), (2.0, 4));
+        assert_eq!(ruler_step(200.0), (0.5, 5));
+        assert_eq!(format_ruler_tick(-0.0, 10.0), "0");
+        assert_eq!(format_ruler_tick(20.0, 10.0), "20");
+        assert_eq!(format_ruler_tick(1.5, 0.5), "1.5");
     }
 }

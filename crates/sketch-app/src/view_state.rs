@@ -219,6 +219,7 @@ pub struct View {
     /// `state.drawingScale` (1:N, default 10).
     pub drawing_scale: f64,
     pub grid: bool,
+    pub rulers: bool,
     pub snap: bool,
     pub area_snap: bool,
     /// `state.areaGridSnapSize` (ft).
@@ -258,6 +259,7 @@ impl View {
             zoom: 1.0,
             drawing_scale: 10.0,
             grid: true,
+            rulers: false,
             snap: true,
             area_snap: false,
             area_snap_size: 1.0,

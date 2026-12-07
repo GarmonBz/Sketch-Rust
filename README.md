@@ -46,9 +46,9 @@ The macOS release workflow requires signing and notarization for new uploads. Ga
 Help is built in: **Help > User Guide** covers drawing, areas, symbols, printing and
 saving. **Help > Keyboard Shortcuts** (F1) lists the keyboard shortcuts.
 
-Quick start: press `E`, click a start point, type a length and press an arrow key for
-each wall, press `A` to close the area, then pick what the area is in the Define Area
-panel (`F4`).
+Quick start: press `E`, click a start point, type a length, press an arrow key, and
+press `Enter` for each wall, press `A` to close the area, then click inside the closed
+room (with the Area tool, `A`) to pick what the area is (`F4` opens the Area types editor).
 
 Sketches save as `.sketchy` files in the open Sketchy format, and every save is kept as
 a version. `.sketchy.json` files open too.

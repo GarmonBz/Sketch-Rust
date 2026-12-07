@@ -100,7 +100,7 @@ pub const GROUPS: &[(&str, &[(&str, &str)])] = &[
         "Workspace",
         &[
             ("Ctrl + K", "Search commands"),
-            ("F4", "Toggle Areas drawer"),
+            ("F4", "Open Area types editor"),
             ("F6", "Open Areas drawer totals"),
             ("S", "Open Insert drawer (Symbols)"),
             ("T", "Open Insert drawer (Room labels)"),

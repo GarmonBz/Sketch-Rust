@@ -47,7 +47,7 @@ pub const TOPICS: &[Topic] = &[
             Heading("The workspace"),
             Points(&[
                 "Top bar: Menu, document name and Save status pill, Page tabs, Undo/Redo with history, Command search (Ctrl + K), and Send to report or Export.",
-                "Areas drawer (F4 / F6): Drawn areas grouped by type with live totals and GLA, the area Types palette, and Layers.",
+                "Areas drawer (F6): Drawn areas grouped by type with live totals and GLA, the area Types palette, and Layers. Press F4 to open the Area types editor.",
                 "Tool tray: Floating bottom bar with Select, Wall, Inner, Area, Shape, Curve, Measure, Label, Insert, and Pan. Click a tool twice or tap its chevron for fly-outs (Circle, Cutout, Bay window).",
                 "Inspector: Appears on the right whenever something is selected so you can adjust lengths, line styles, area properties, labels, symbols, or background images.",
                 "Canvas controls: Zoom bar bottom-left, compass top-right, and Grid, Snap, step size, Show filters, and Dimension controls bottom-right.",
@@ -55,9 +55,9 @@ pub const TOPICS: &[Topic] = &[
             Heading("A first sketch"),
             Steps(&[
                 "Press E or select Wall in the tool tray.",
-                "Click a starting point, then type a length in the live length strip (or tap the Pad) and press an arrow key - for example 40 then Right arrow draws 40 feet to the right.",
+                "Click a starting point, then type a length in the live length strip (or tap the Pad), press an arrow key, and press Enter - for example 40, Right arrow, Enter draws 40 feet to the right.",
                 "Carry on around the building. Press A (or Close area) to close the shape back to the start.",
-                "Choose what the area is (Living space / First Floor, Garage, Porch, and so on) in the chooser that opens or in the Areas drawer (F4).",
+                "Click inside the closed room with the Area tool (A) to pick what the area is (Living space / First Floor, Garage, Porch, and so on) in the chooser that opens.",
                 "Review totals at the bottom of the Areas drawer or open Area breakdown (Tools > Area breakdown).",
                 "Save with Ctrl + S.",
             ]),
@@ -77,7 +77,7 @@ pub const TOPICS: &[Topic] = &[
             ]),
             Heading("With the keyboard or Pad"),
             Points(&[
-                "Type a length into the floating length strip, then press an arrow key: 12 then Up arrow draws 12 feet up.",
+                "Type a length into the floating length strip, press an arrow key to preview, then press Enter to commit: 12, Up arrow, Enter draws 12 feet up.",
                 "10x5 draws a diagonal that rises 10 and runs 5.",
                 "10<45 draws 10 feet at 45 degrees.",
                 "10l or 10r turns left or right from the last wall (90 degrees unless you give an angle).",
@@ -105,7 +105,7 @@ pub const TOPICS: &[Topic] = &[
             Para("A closed run of exterior walls becomes an area. Each area has an area type (such as GLA1, GAR, POR) that controls its name, colour, fill, and whether it counts toward Living space (GLA)."),
             Heading("Defining an area"),
             Steps(&[
-                "Close a perimeter or open the Areas drawer (F4).",
+                "Close a perimeter or select the Area tool (A) and click inside a closed room.",
                 "Pick the area type in the chooser modal, from the Inspector when selected, or from the Types tab in the Areas drawer.",
                 "The area takes the type's name, colour and fill, and updates the Totals footer immediately.",
             ]),

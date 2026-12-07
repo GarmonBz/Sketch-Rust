@@ -103,8 +103,8 @@ pub enum KeyCmd {
     /// Screen 8: H/V orient for selected symbols.
     OrientH,
     OrientV,
-    /// `F4`: the Areas (define-area) panel.
-    ShowAreas,
+    /// `F4`: open the Area types editor.
+    OpenAreaTypes,
     /// `D` (empty buffer): toggle the curve mode.
     CurveMode,
     /// `C` / `Shift+C` (not drawing).
@@ -242,7 +242,7 @@ pub fn key_down(key: &Key, physical: Physical, mods: Modifiers, ctx: KeyContext)
     match key {
         // Primary+F3: auto-close (checked before the bare F3 open).
         Key::Named(Named::F3) if primary(mods) => return Some(KeyCmd::AutoClose),
-        Key::Named(Named::F4) => return Some(KeyCmd::ShowAreas),
+        Key::Named(Named::F4) => return Some(KeyCmd::OpenAreaTypes),
         Key::Named(Named::F5) => return Some(KeyCmd::DrawInterior),
         Key::Named(Named::Insert) => return Some(KeyCmd::InsertVertex),
         Key::Named(Named::Escape) => return Some(KeyCmd::Escape),
@@ -454,7 +454,7 @@ mod tests {
         );
         assert_eq!(
             down(&Key::Named(Named::F4), none, idle),
-            Some(KeyCmd::ShowAreas)
+            Some(KeyCmd::OpenAreaTypes)
         );
         assert_eq!(down(&ch("d"), none, idle), Some(KeyCmd::CurveMode));
         assert_eq!(

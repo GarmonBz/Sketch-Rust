@@ -58,6 +58,7 @@ pub enum Msg {
     GalleryInput(String),
     ToggleLedger,
     ToggleInspector,
+    ToggleRulers,
     OpenLedger(bool),
     OpenInspector(bool),
     CloseOverlays,

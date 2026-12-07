@@ -104,7 +104,7 @@ pub fn top_bar<'a>(
     let editing_symbol = app.symbol_edit_session.as_ref();
     let content: Element<'a, Message> = match class {
         SizeClass::Wide => {
-            let mut right = row![undo_redo_controls(app, d), search_trigger(class, d)]
+            let mut right = row![undo_redo_controls(app, d), rulers_toggle(app, d), search_trigger(class, d)]
                 .spacing(SPACE_2)
                 .align_y(Alignment::Center);
             if editing_symbol.is_none() {
@@ -135,7 +135,7 @@ pub fn top_bar<'a>(
             .into()
         }
         SizeClass::Medium => {
-            let mut right = row![undo_redo_controls(app, d), search_trigger(class, d)]
+            let mut right = row![undo_redo_controls(app, d), rulers_toggle(app, d), search_trigger(class, d)]
                 .spacing(SPACE_2)
                 .align_y(Alignment::Center);
             if editing_symbol.is_none() {
@@ -172,7 +172,7 @@ pub fn top_bar<'a>(
                 .into()
         }
         SizeClass::Compact => {
-            let mut right = row![search_trigger(class, d)]
+            let mut right = row![rulers_toggle(app, d), search_trigger(class, d)]
                 .spacing(SPACE_1)
                 .align_y(Alignment::Center);
             if editing_symbol.is_none() {
@@ -574,6 +574,26 @@ fn page_tabs_strip<'a>(app: &'a App, d: Density, compact: bool) -> Element<'a, M
         .spacing(SPACE_1)
         .align_y(Alignment::Center)
         .into()
+}
+
+fn rulers_toggle<'a>(app: &'a App, d: Density) -> Element<'a, Message> {
+    kit::with_id(
+        "rulers",
+        kit::tooltip(
+            kit::icon_button(
+                "ruler",
+                app.view.rulers,
+                Some(Message::Ui(UiMsg::ToggleRulers)),
+                d,
+            ),
+            if app.view.rulers {
+                "Hide rulers"
+            } else {
+                "Show rulers"
+            },
+            iced::widget::tooltip::Position::Bottom,
+        ),
+    )
 }
 
 fn undo_redo_controls<'a>(app: &'a App, d: Density) -> Element<'a, Message> {
