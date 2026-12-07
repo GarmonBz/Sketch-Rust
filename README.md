@@ -13,6 +13,16 @@ build. macOS packaging: [docs/MACOS.md](docs/MACOS.md).
 
 ![Sketch Rust with the Fallingwater demo: first floor, terraces, entry loggia and bridge over Bear Run, with the Areas list and its totals on the left](docs/images/sketch-rust.png)
 
+## Getting Started
+
+**Watch: Install Sketch Rust and Draw Your First Floor Plan (3:26)**
+
+
+https://github.com/user-attachments/assets/5767feaf-b999-4956-9af4-920c3b21f0ee
+
+
+[Download Sketch Rust for Windows](https://github.com/GarmonBz/Sketch-Rust/releases)
+
 ## Install
 
 **Downloads:** [GitHub Releases](https://github.com/GarmonBz/Sketch-Rust/releases)
