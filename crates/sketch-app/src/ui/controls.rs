@@ -44,9 +44,9 @@ fn top_layout_metrics(app: &App, show_underlay: bool) -> TopLayoutMetrics {
     };
     let row_available =
         (crate::ui::layout::canvas_rect(app).width - CHROME_INSET * 2.0 - ruler_inset).max(1.0);
-    // Zoom (~217) + optional Underlay (~130) + Snap (~360) + North (~76) + gaps.
-    let single_row = row_available >= if show_underlay { 825.0 } else { 705.0 };
-    let snap_shares_r2 = row_available >= if show_underlay { 705.0 } else { 605.0 };
+    // Zoom (~217) + optional Underlay (~130) + Snap (~400) + North (~76) + gaps.
+    let single_row = row_available >= if show_underlay { 885.0 } else { 765.0 };
+    let snap_shares_r2 = row_available >= if show_underlay { 765.0 } else { 665.0 };
     TopLayoutMetrics {
         ruler_inset,
         single_row,

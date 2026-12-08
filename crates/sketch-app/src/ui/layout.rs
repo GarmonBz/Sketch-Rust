@@ -20,6 +20,7 @@ pub const COMPACT_SHEET_H: f32 = 360.0;
 pub const CHROME_INSET: f32 = SPACE_3;
 pub const CHROME_GAP: f32 = SPACE_3;
 pub const CONTROL_LANE_W: f32 = 320.0;
+pub const SNAP_LANE_W: f32 = 420.0;
 pub const TRAY_GAP: f32 = 4.0;
 pub const TRAY_PAD: f32 = SPACE_1 + 2.0;
 
@@ -59,7 +60,11 @@ impl DrawingChrome {
             tray_height: tile_h + TRAY_PAD * 2.0,
             // Leave a separate lane for North on the first top row.
             zoom_width: CONTROL_LANE_W.min((available - 76.0 - CHROME_GAP).max(1.0)),
-            snap_width: CONTROL_LANE_W.min(available),
+            snap_width: if controls_at_top {
+                SNAP_LANE_W.min(available)
+            } else {
+                CONTROL_LANE_W.min(available)
+            },
             control_height: if density == Density::Touch {
                 38.0
             } else {
