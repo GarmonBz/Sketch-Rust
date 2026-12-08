@@ -30,6 +30,18 @@ use crate::{App, Message};
 
 const ANGLE_STEPS: &[f64] = &[0.0, 5.0, 15.0, 45.0, 90.0];
 
+fn top_layout_metrics(app: &App, show_underlay: bool) -> (f32, bool) {
+    let ruler_inset = if app.view.rulers {
+        crate::sketch_canvas::RULER_THICKNESS
+    } else {
+        0.0
+    };
+    let row_available =
+        (crate::ui::layout::canvas_rect(app).width - CHROME_INSET * 2.0 - ruler_inset).max(1.0);
+    let snap_shares_r2 = row_available >= if show_underlay { 640.0 } else { 540.0 };
+    (ruler_inset, snap_shares_r2)
+}
+
 /// Drawing controls and tray share a dock row rather than overlapping layers.
 pub fn bars_layer<'a>(app: &'a App) -> Element<'a, Message> {
     let sc = SizeClass::of(app.window_size.width);
@@ -37,6 +49,7 @@ pub fn bars_layer<'a>(app: &'a App) -> Element<'a, Message> {
     let chrome = DrawingChrome::for_app(app);
     let corners_at_top = chrome.controls_at_top;
     let show_underlay = app.pages.len() > 1 || app.pages.underlay_label() != "Underlay: None";
+    let (ruler_inset, snap_shares_r2) = top_layout_metrics(app, show_underlay);
 
     let mk_zoom = || {
         bounded_pill(
@@ -56,12 +69,25 @@ pub fn bars_layer<'a>(app: &'a App) -> Element<'a, Message> {
     });
 
     let top_area: Element<'a, Message> = if corners_at_top {
-        let r1 =
-            row![mk_zoom(), Space::new().width(Length::Fill), north].align_y(Alignment::Center);
-        let r2 = row![Space::new().width(Length::Fill), mk_snap()].align_y(Alignment::Center);
-        let mut col = column![r1, r2].spacing(SPACE_1).width(Length::Fill);
+        let r1 = row![Space::new().width(Length::Fill), north].align_y(Alignment::Center);
+        let mut left_controls = row![mk_zoom()].spacing(SPACE_1).align_y(Alignment::Center);
         if let Some(u) = underlay {
-            col = col.push(row![u].align_y(Alignment::Center));
+            left_controls = left_controls.push(u);
+        }
+        let mut col = column![r1].spacing(SPACE_1).width(Length::Fill);
+        if snap_shares_r2 {
+            let r2 = row![
+                left_controls,
+                Space::new().width(Length::Fill),
+                mk_snap(),
+            ]
+            .spacing(CHROME_GAP)
+            .align_y(Alignment::Center);
+            col = col.push(r2);
+        } else {
+            let r2 = row![left_controls].align_y(Alignment::Center);
+            let r3 = row![Space::new().width(Length::Fill), mk_snap()].align_y(Alignment::Center);
+            col = col.push(r2).push(r3);
         }
         col.into()
     } else {
@@ -176,10 +202,10 @@ pub fn bars_layer<'a>(app: &'a App) -> Element<'a, Message> {
         .width(Length::Fill)
         .height(Length::Fill)
         .padding(Padding {
-            top: CHROME_INSET,
+            top: CHROME_INSET + ruler_inset,
             right: CHROME_INSET,
             bottom: CHROME_INSET,
-            left: CHROME_INSET,
+            left: CHROME_INSET + ruler_inset,
         })
         .into()
 }
@@ -232,17 +258,25 @@ pub fn popover_layer<'a>(app: &'a App) -> Option<Element<'a, Message>> {
             }
         };
 
+    let show_underlay = app.pages.len() > 1 || app.pages.underlay_label() != "Underlay: None";
+    let (ruler_inset, snap_shares_r2) = top_layout_metrics(app, show_underlay);
+
     let row = if corners_at_top
         && (app.view.filter_open || app.ui.controls_popover == Some(ControlsPopover::Snap))
     {
+        if snap_shares_r2 { 2 } else { 3 }
+    } else if corners_at_top
+        && matches!(
+            app.ui.controls_popover,
+            Some(ControlsPopover::Zoom | ControlsPopover::Fit | ControlsPopover::Underlay)
+        )
+    {
         2
-    } else if corners_at_top && app.ui.controls_popover == Some(ControlsPopover::Underlay) {
-        3
     } else {
         1
     };
     let bar_offset = if align_y == Alignment::Start {
-        chrome.top_popover_offset(row)
+        chrome.top_popover_offset(row) + ruler_inset
     } else {
         chrome.tray_clearance()
     };
@@ -257,7 +291,7 @@ pub fn popover_layer<'a>(app: &'a App) -> Option<Element<'a, Message>> {
         } else {
             SPACE_2
         },
-        left: CHROME_INSET,
+        left: CHROME_INSET + ruler_inset,
         right: CHROME_INSET,
     };
 

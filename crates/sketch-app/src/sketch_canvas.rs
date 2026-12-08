@@ -147,7 +147,7 @@ pub fn draw_grid(frame: &mut Frame, pan: Vector, zoom: f32, w: f32, h: f32) {
 
 /// Measure tool yellow (`render.rs:draw_measure`).
 const RULER_COLOR: Color = crate::theme::hex(0xF6AD55);
-const RULER_THICKNESS: f32 = 22.0;
+pub const RULER_THICKNESS: f32 = 22.0;
 
 fn ruler_step(px_per_unit: f32) -> (f64, i32) {
     const STEPS: &[f64] = &[0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0, 200.0, 500.0];
