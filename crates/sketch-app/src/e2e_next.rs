@@ -2894,8 +2894,14 @@ fn zoom_fence_button_zooms_to_a_dragged_rectangle() {
         let canvas = crate::ui::layout::canvas_rect(&initial);
         let mut harness = harness_next_at(size);
 
-        // The magnifier is the icon between plus and Fit in the top-left bar.
-        let button = format!("click ({}, {})", canvas.x + 125.0, canvas.y + 24.0);
+        // The magnifier is the icon between plus and Fit in the top-left bar (row 2).
+        let chrome = crate::ui::layout::DrawingChrome::for_app(&initial);
+        let button_y = canvas.y
+            + crate::ui::layout::CHROME_INSET
+            + chrome.control_height
+            + crate::ui::tokens::SPACE_1
+            + chrome.control_height / 2.0;
+        let button = format!("click ({}, {})", canvas.x + 125.0, button_y);
         let center = canvas.center() + iced::Vector::new(35.0, 25.0);
         let selected = initial.view.to_world(
             f64::from(center.x - canvas.x),
