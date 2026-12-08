@@ -6492,6 +6492,56 @@ impl App {
         drawing
     }
 
+    /// Renders each non-empty sketch page to `page-01.png`, `page-02.png`, ... in `out_dir`.
+    fn export_page_pngs(
+        &self,
+        out_dir: &std::path::Path,
+    ) -> Result<Vec<std::path::PathBuf>, String> {
+        use image::codecs::png::PngEncoder;
+        use image::{ExtendedColorType, ImageEncoder};
+
+        std::fs::create_dir_all(out_dir).map_err(|e| e.to_string())?;
+        let mut written = Vec::new();
+        for (index, page) in
+            exporter::build_export_pages(&self.drawing, &self.pages, &self.area_codes)
+                .iter()
+                .enumerate()
+        {
+            if page.lines.is_empty()
+                && page.polygons.is_empty()
+                && page.labels.is_empty()
+                && page.symbols.is_empty()
+            {
+                continue;
+            }
+            let number = index + 1;
+            let drawing = self.drawing_for_report_page(index);
+            let svg = report_sketch::svg(
+                &drawing,
+                page,
+                &self.area_codes,
+                &self.symbols_lib().library,
+                540.0,
+                0.0,
+            );
+            let sketch = report_sketch::raster(&svg)
+                .ok_or_else(|| format!("Could not rasterize sketch page {number}."))?;
+            let mut png = Vec::new();
+            PngEncoder::new(&mut png)
+                .write_image(
+                    &sketch.rgb,
+                    sketch.width,
+                    sketch.height,
+                    ExtendedColorType::Rgb8,
+                )
+                .map_err(|error| format!("Could not encode sketch page {number}: {error}"))?;
+            let path = out_dir.join(format!("page-{number:02}.png"));
+            std::fs::write(&path, &png).map_err(|e| e.to_string())?;
+            written.push(path);
+        }
+        Ok(written)
+    }
+
     #[cfg(windows)]
     fn appraise_it_sketch(
         &self,
@@ -12218,6 +12268,40 @@ fn main() -> iced::Result {
     }
     if std::env::args_os()
         .nth(1)
+        .is_some_and(|arg| arg == "--export-pngs")
+    {
+        let export = || -> Result<(), String> {
+            let source = std::env::args_os()
+                .nth(2)
+                .ok_or("Usage: sketch-app --export-pngs <sketch-file> <out-dir>")?;
+            let out_dir = std::env::args_os()
+                .nth(3)
+                .ok_or("Usage: sketch-app --export-pngs <sketch-file> <out-dir>")?;
+            let source = std::path::absolute(source).map_err(|e| e.to_string())?;
+            let out_dir = std::path::absolute(out_dir).map_err(|e| e.to_string())?;
+            let (mut app, _) = App::boot(1.0);
+            let _ = app.open_sketch_path(source);
+            if app.current_file.is_none() {
+                return Err(app
+                    .toasts
+                    .text()
+                    .unwrap_or("Could not open sketch file")
+                    .into());
+            }
+            let written = app.export_page_pngs(&out_dir)?;
+            for path in written {
+                println!("{}", path.display());
+            }
+            Ok(())
+        };
+        if let Err(error) = export() {
+            eprintln!("Export PNGs failed: {error}");
+            std::process::exit(1);
+        }
+        return Ok(());
+    }
+    if std::env::args_os()
+        .nth(1)
         .is_some_and(|arg| arg == "--check-sketchy-workfile")
     {
         let check = || -> Result<(), String> {
@@ -14402,5 +14486,41 @@ mod tests {
         // found' - the port toasts instead.
         let _ = app.import_state(&serde_json::json!({"subjectInfo": ""}), "x.json");
         assert!(app.drawing.lines.is_empty());
+    }
+
+    #[test]
+    fn export_page_pngs_writes_non_empty_pages() {
+        let (mut app, _) = App::boot(1.0);
+        let model = serde_json::json!({
+            "lines": [
+                {"id": 1, "start": {"x": 0.0, "y": 0.0}, "end": {"x": 10.0, "y": 0.0}},
+                {"id": 2, "start": {"x": 10.0, "y": 0.0}, "end": {"x": 10.0, "y": 10.0}},
+                {"id": 3, "start": {"x": 10.0, "y": 10.0}, "end": {"x": 0.0, "y": 10.0}},
+                {"id": 4, "start": {"x": 0.0, "y": 10.0}, "end": {"x": 0.0, "y": 0.0}}
+            ],
+            "polygons": [
+                {
+                    "id": 5,
+                    "points": [
+                        {"x": 0.0, "y": 0.0}, {"x": 10.0, "y": 0.0},
+                        {"x": 10.0, "y": 10.0}, {"x": 0.0, "y": 10.0}
+                    ],
+                    "edges": [{"lineId": 1}, {"lineId": 2}, {"lineId": 3}, {"lineId": 4}],
+                    "type": "LIV",
+                    "name": "Living"
+                }
+            ],
+            "labels": [],
+            "symbols": []
+        });
+        let _ = app.import_state(&model, "C:\\x\\Export.skx");
+        let out_dir =
+            std::env::temp_dir().join(format!("sketch-app-export-pngs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&out_dir);
+        let written = app.export_page_pngs(&out_dir).expect("export pngs");
+        assert_eq!(written.len(), 1);
+        let bytes = std::fs::read(&written[0]).expect("read png");
+        assert!(bytes.starts_with(b"\x89PNG\r\n\x1a\n"));
+        let _ = std::fs::remove_dir_all(&out_dir);
     }
 }
